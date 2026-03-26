@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MoodMind | Вертикальный анализ настроения</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Заголовок -->
+        <div class="header">
+            <h1>🎭 moodmind</h1>
+            <div class="subtitle">
+                <i class="fas fa-brain"></i>
+                <span>анализ настроения + рекомендации</span>
+                <i class="fas fa-film"></i>
+            </div>
+        </div>
+
+        <!-- Форма -->
+        <div class="form-card">
+            <form method="post" id="analyzeForm">
+                <div class="input-group">
+                    <textarea
+                        name="message"
+                        id="messageInput"
+                        rows="3"
+                        placeholder="Напишите, как вы себя чувствуете..."
+                        required
+                    >{{ user_text }}</textarea>
+                    <div class="char-counter">
+                        <i class="far fa-keyboard"></i>
+                        <span id="charCount">0</span> символов
+                    </div>
+                </div>
+                <button type="submit" class="btn-submit" id="submitBtn">
+                    <i class="fas fa-magic"></i>
+                    <span>Анализировать</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Результат -->
+        {% if recommendation %}
+        <div class="result-card" id="resultCard">
+            <div class="result-header">
+                <i class="fas fa-star"></i>
+                <h3>Ваша рекомендация</h3>
+            </div>
+            <div class="result-content">
+                <div class="recommendation-text">
+                    {{ recommendation|safe }}
+                </div>
+            </div>
+            <div class="result-footer">
+                <button class="btn-icon" onclick="copyRecommendation()">
+                    <i class="far fa-copy"></i>
+                    <span>Копировать</span>
+                </button>
+                <button class="btn-icon" onclick="shareRecommendation()">
+                    <i class="fas fa-share-alt"></i>
+                    <span>Поделиться</span>
+                </button>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <script>
+        // DOM элементы
+        const textarea = document.getElementById('messageInput');
+        const charCount = document.getElementById('charCount');
+        const form = document.getElementById('analyzeForm');
+        const submitBtn = document.getElementById('submitBtn');
+
+        // Счетчик символов
+        if (textarea) {
+            textarea.addEventListener('input', function() {
+                const length = this.value.length;
+                charCount.textContent = length;
+
+                if (length < 3) {
+                    charCount.style.color = '#f59e0b';
+                } else {
+                    charCount.style.color = '#94a3b8';
+                }
+            });
+
+            if (textarea.value) {
+                charCount.textContent = textarea.value.length;
+            }
+        }
+
+        // Отправка формы
+        if (form) {
+            form.addEventListener('submit', function(e) {
+                const text = textarea.value.trim();
+
+                if (text.length < 3) {
+                    e.preventDefault();
+                    showNotification('Напишите хотя бы 3 символа', 'error');
+                    textarea.style.animation = 'shake 0.4s ease-in-out';
+                    setTimeout(() => {
+                        textarea.style.animation = '';
+                    }, 400);
+                    return;
+                }
+
+                showLoading();
+
+                const originalText = submitBtn.innerHTML;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-pulse"></i><span>Анализирую...</span>';
+                submitBtn.disabled = true;
+
+                setTimeout(() => {
+                    if (submitBtn.disabled) {
+                        submitBtn.innerHTML = originalText;
+                        submitBtn.disabled = false;
+                        hideLoading();
+                    }
+                }, 10000);
+            });
+        }
+
+        // Показать загрузку
+        function showLoading() {
+            const overlay = document.createElement('div');
+            overlay.className = 'loading-overlay';
+            overlay.id = 'loadingOverlay';
+            overlay.innerHTML = `
+                <div class="loading-card">
+                    <div class="spinner"></div>
+                    <div class="loading-text">Анализирую настроение...</div>
+                    <div class="loading-subtext">Ищу идеальный фильм 🎬</div>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+        }
+
+        // Скрыть загрузку
+        function hideLoading() {
+            const overlay = document.getElementById('loadingOverlay');
+            if (overlay) {
+                overlay.style.animation = 'fadeIn 0.2s ease-out reverse';
+                setTimeout(() => overlay.remove(), 200);
+            }
+        }
+
+        // Показать уведомление
+        function showNotification(message, type = 'info') {
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+
+            let icon = '';
+            if (type === 'error') icon = '<i class="fas fa-exclamation-circle"></i>';
+            if (type === 'success') icon = '<i class="fas fa-check-circle"></i>';
+            if (type === 'info') icon = '<i class="fas fa-info-circle"></i>';
+
+            notification.innerHTML = `${icon}<span>${message}</span>`;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.style.animation = 'slideUp 0.2s ease-out reverse';
+                setTimeout(() => notification.remove(), 200);
+            }, 3000);
+        }
+
+        // Копировать рекомендацию
+        function copyRecommendation() {
+            const text = document.querySelector('.recommendation-text');
+            if (text) {
+                navigator.clipboard.writeText(text.innerText);
+                showNotification('Рекомендация скопирована!', 'success');
+            }
+        }
+
+        // Поделиться
+        function shareRecommendation() {
+            const text = document.querySelector('.recommendation-text');
+            if (text && navigator.share) {
+                navigator.share({
+                    title: 'MoodMind - рекомендация',
+                    text: text.innerText
+                });
+            } else {
+                copyRecommendation();
+            }
+        }
+
+        // Ctrl+Enter для отправки
+        if (textarea) {
+            textarea.addEventListener('keydown', function(e) {
+                if (e.ctrlKey && e.key === 'Enter') {
+                    e.preventDefault();
+                    form.dispatchEvent(new Event('submit'));
+                }
+            });
+        }
+
+        // Анимация при загрузке
+        document.addEventListener('DOMContentLoaded', function() {
+            if (textarea && !textarea.value) {
+                textarea.focus();
+            }
+
+            // Анимация появления результата
+            const resultCard = document.getElementById('resultCard');
+            if (resultCard) {
+                resultCard.style.animation = 'scaleUp 0.4s ease-out';
+            }
+
+            // Скрываем загрузку если страница загрузилась
+            hideLoading();
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fas fa-magic"></i><span>Анализировать</span>';
+            }
+        });
+
+        // Убираем загрузку при ошибке
+        {% if error %}
+        hideLoading();
+        showNotification('{{ error }}', 'error');
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="fas fa-magic"></i><span>Анализировать</span>';
+        }
+        {% endif %}
+    </script>
+</body>
+</html>
